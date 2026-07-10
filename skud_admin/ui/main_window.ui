@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>480</width>
+    <height>860</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>СКУД Админ-панель</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QMainWindow {
+    background-color: #1e1e2e;
+}
+QLabel {
+    color: #cdd6f4;
+}
+QGroupBox {
+    background-color: #2a2a3e;
+    border: 2px solid #45456a;
+    border-radius: 10px;
+    padding-top: 20px;
+    margin-top: 10px;
+    font-weight: bold;
+    font-size: 14px;
+    color: #cdd6f4;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 15px;
+    padding: 0 10px 0 10px;
+    color: #89b4fa;
+}
+QPushButton {
+    background-color: #3a3a5e;
+    border: 2px solid #45456a;
+    border-radius: 8px;
+    padding: 10px 15px;
+    color: #cdd6f4;
+    font-weight: bold;
+    font-size: 14px;
+}
+QPushButton:hover {
+    background-color: #45456a;
+}
+QPushButton#sendAllBtn {
+    background-color: #89b4fa;
+    color: #1e1e2e;
+}
+QPushButton#sendAllBtn:hover {
+    background-color: #6a9fd8;
+}
+QPushButton#restartBtn {
+    background-color: #f38ba8;
+    color: #1e1e2e;
+}
+QPushButton#restartBtn:hover {
+    background-color: #d45a7a;
+}
+QListWidget {
+    background-color: #1e1e2e;
+    border: 2px solid #45456a;
+    border-radius: 8px;
+    color: #cdd6f4;
+    padding: 5px;
+    font-size: 13px;
+}
+QListWidget::item {
+    padding: 8px 5px;
+    border-bottom: 1px solid #2a2a3e;
+}
+QListWidget::item:selected {
+    background-color: #3a3a5e;
+}
+QLineEdit {
+    background-color: #2a2a3e;
+    border: 2px solid #45456a;
+    border-radius: 8px;
+    padding: 10px;
+    color: #cdd6f4;
+    font-size: 14px;
+}
+QLineEdit:focus {
+    border-color: #89b4fa;
+}
+QTextEdit {
+    background-color: #1a1a2e;
+    border: 2px solid #45456a;
+    border-radius: 8px;
+    color: #cdd6f4;
+    font-family: 'Consolas', monospace;
+    font-size: 12px;
+    padding: 5px;
+}
+QScrollBar:vertical {
+    background-color: #2a2a3e;
+    width: 10px;
+    border-radius: 5px;
+}
+QScrollBar::handle:vertical {
+    background-color: #45456a;
+    border-radius: 5px;
+    min-height: 30px;
+}
+QScrollBar::handle:vertical:hover {
+    background-color: #89b4fa;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="mainLayout">
+    <property name="spacing">
+     <number>10</number>
+    </property>
+    <property name="leftMargin">
+     <number>10</number>
+    </property>
+    <property name="topMargin">
+     <number>10</number>
+    </property>
+    <property name="rightMargin">
+     <number>10</number>
+    </property>
+    <property name="bottomMargin">
+     <number>10</number>
+    </property>
+
+    <!-- СТАТИСТИКА -->
+    <item>
+     <widget class="QGroupBox" name="statsGroup">
+      <property name="title">
+       <string>📊 Статистика</string>
+      </property>
+      <layout class="QVBoxLayout" name="statsLayout">
+       <item>
+        <layout class="QHBoxLayout" name="statsRow1">
+         <item>
+          <widget class="QLabel" name="usersLabel">
+           <property name="text">
+            <string>👨‍👩‍👧‍👦 Пользователи: 0</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="todayLabel">
+           <property name="text">
+            <string>📊 Сегодня: 0</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="statsRow2">
+         <item>
+          <widget class="QLabel" name="statusLabel">
+           <property name="text">
+            <string>🟢 Статус: Онлайн</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="lastReadLabel">
+           <property name="text">
+            <string>📖 Чтение: --:--</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+      </layout>
+     </widget>
+    </item>
+
+    <!-- ТОКЕНЫ -->
+    <item>
+     <widget class="QGroupBox" name="tokensGroup">
+      <property name="title">
+       <string>🔑 Список токенов</string>
+      </property>
+      <layout class="QVBoxLayout" name="tokensLayout"/>
+     </widget>
+    </item>
+
+    <!-- СООБЩЕНИЯ -->
+    <item>
+     <widget class="QGroupBox" name="messageGroup">
+      <property name="title">
+       <string>✉️ Форма для сообщения</string>
+      </property>
+      <layout class="QVBoxLayout" name="messageLayout">
+       <item>
+        <widget class="QTextEdit" name="messageInput">
+         <property name="placeholderText">
+          <string>Введите сообщение для всех родителей...</string>
+         </property>
+         <property name="maximumHeight">
+          <number>80</number>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="sendAllBtn">
+         <property name="text">
+          <string>📨 Отправить всем</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+
+    <!-- ТЕРМИНАЛ -->
+    <item>
+     <widget class="QGroupBox" name="terminalGroup">
+      <property name="title">
+       <string>💻 Терминал событий (Логирование)</string>
+      </property>
+      <layout class="QVBoxLayout" name="terminalLayout">
+       <item>
+        <widget class="QTextEdit" name="terminal">
+         <property name="readOnly">
+          <bool>true</bool>
+         </property>
+         <property name="maximumHeight">
+          <number>150</number>
+         </property>
+         <property name="font">
+          <font>
+           <family>Consolas</family>
+           <pointsize>10</pointsize>
+          </font>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="terminalButtons">
+         <item>
+          <widget class="QPushButton" name="clearBtn">
+           <property name="text">
+            <string>🗑️ Очистить</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="restartBtn">
+           <property name="text">
+            <string>🔄 Перезапустить бота</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+      </layout>
+     </widget>
+    </item>
+
+   </layout>
+  </widget>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

@@ -1,0 +1,12 @@
+maxapi
+python-dotenv
+
+PyQt5==5.15.9
+pyqt5-tools==5.15.9.3.3
+
+pandas==2.0.3
+openpyxl==3.1.2
+
+psutil==5.9.5
+
+matplotlib==3.7.2
