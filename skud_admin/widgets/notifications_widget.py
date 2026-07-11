@@ -44,7 +44,7 @@ class NotificationsWidget(QGroupBox):
 
         btn_layout = QHBoxLayout()
 
-        self.send_all_btn = QPushButton("📨 КНОПКА отправить всем")
+        self.send_all_btn = QPushButton("📨 Отправить всем")
         self.send_all_btn.setProperty('purpose', 'send')
         self.send_all_btn.clicked.connect(self.send_to_all)
         self.send_all_btn.setMinimumHeight(50)
@@ -105,6 +105,11 @@ class NotificationsWidget(QGroupBox):
             QMessageBox.warning(self, "Ошибка", "Введите сообщение")
             return
 
+        # Проверяем интернет
+        if not self.db.is_internet_available():
+            QMessageBox.critical(self, "Ошибка", "Нет подключения к интернету!")
+            return
+
         reply = QMessageBox.question(
             self, "Подтверждение",
             f"Отправить сообщение всем родителям?\n\n{message}",
@@ -112,7 +117,63 @@ class NotificationsWidget(QGroupBox):
         )
 
         if reply == QMessageBox.Yes:
-            # Здесь код отправки через бота
-            self.log_signal.emit(f"📨 Отправлено сообщение всем родителям: {message[:50]}...", 'blue')
-            QMessageBox.information(self, "Успех", "Сообщение отправлено всем родителям")
-            self.message_input.clear()
+            try:
+                import os
+                from dotenv import load_dotenv
+                from pathlib import Path
+                from config import ENV_FILE
+                from maxapi import Bot
+                import asyncio
+
+                load_dotenv(ENV_FILE)
+                BOT_TOKEN = os.getenv("MAX_BOT_TOKEN")
+
+                if not BOT_TOKEN:
+                    QMessageBox.critical(self, "Ошибка", "Токен бота не загружен!")
+                    return
+
+                tokens = self.db.get_tokens()
+                parents = set()
+                for token in tokens:
+                    if token.get('parent_id'):
+                        parents.add(token['parent_id'])
+
+                if not parents:
+                    QMessageBox.warning(self, "Ошибка", "Нет привязанных родителей")
+                    return
+
+                bot = Bot(BOT_TOKEN)
+                sent_count = 0
+                failed = []
+
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+
+                for parent_id in parents:
+                    try:
+                        loop.run_until_complete(
+                            bot.send_message(
+                                chat_id=int(parent_id),
+                                text=f"📢 *Сообщение от администрации:*\n\n{message}",
+                                format="markdown"
+                            )
+                        )
+                        sent_count += 1
+                    except Exception as e:
+                        failed.append(str(parent_id))
+
+                loop.close()
+
+                if failed:
+                    QMessageBox.warning(self, "Частичный успех",
+                        f"Отправлено: {sent_count}\nНе доставлено: {len(failed)}")
+                else:
+                    QMessageBox.information(self, "Успех",
+                        f"Сообщение отправлено {sent_count} родителям")
+
+                self.log_signal.emit(f"📨 Отправлено сообщение {sent_count} родителям", 'blue')
+                self.message_input.clear()
+
+            except Exception as e:
+                self.log_signal.emit(f"❌ Ошибка отправки: {e}", 'red')
+                QMessageBox.critical(self, "Ошибка", f"Ошибка отправки: {e}")

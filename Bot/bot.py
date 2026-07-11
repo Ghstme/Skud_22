@@ -14,7 +14,7 @@ from maxapi.context import MemoryContext, StatesGroup, State
 import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from config import SOB_FILE, TOKENS_FILE, LAST_FILE, STATUS_FILE, CHECK_INTERVAL, ENV_FILE, BOT_DIR
+from config import SOB_FILE, TOKENS_FILE, LAST_FILE, STATUS_FILE, CHECK_INTERVAL, ENV_FILE
 
 load_dotenv(ENV_FILE)
 TOKEN = os.getenv("MAX_BOT_TOKEN")
@@ -65,25 +65,7 @@ def update_status(card_number, event_text, cod=''):
     elif 'выход' in event_lower:
         status = 'out'
         direction = "Выход"
-    else:
-        if cod == '5':
-            prev = child_status.get(card_number, {}).get('status', 'out')
-            status = 'in' if prev == 'out' else 'out'
-            direction = "Вход" if status == 'in' else "Выход"
-        elif cod == '17':
-            prev = child_status.get(card_number, {}).get('status', 'out')
-            status = 'in' if prev == 'out' else 'out'
-            direction = "Вход" if status == 'in' else "Выход"
-        else:
-            status = 'out'
-            direction = "Выход"
-
-    if cod == '5':
-        cod_text = "разрешен"
-    elif cod == '17':
-        cod_text = "совершен"
-    else:
-        cod_text = event_text
+    cod_text = event_text
 
     child_status[card_number] = {
         'status': status,
@@ -204,23 +186,32 @@ def parse_sob():
                     continue
                 if last is not None and dt <= last:
                     continue
-                card = parts[2].strip()
+                card_raw = parts[7].strip()
+                import re
+                match = re.search(r'\(([^)]+)\)', card_raw)
+                if match:
+                    card_number = match.group(1)
+                else:
+                    card_number = card_raw
+
                 sobit = parts[9].strip()
                 cod = parts[8].strip()
+
                 if 'разрешен' not in sobit.lower():
                     continue
-                if card:
-                    update_status(card, sobit, cod)
+                if card_number:
+                    update_status(card_number, sobit, cod)
                     entries.append({
                         'datetime': dt,
-                        'card_number': card,
+                        'card_number': card_number,
                         'name': f"{parts[4]} {parts[5]}".strip(),
                         'class': parts[3],
                         'event_text': sobit,
                         'cod': cod,
                         'sobit': sobit
                     })
-            except:
+            except Exception as e:
+                logging.warning(f"Ошибка парсинга строки: {e}")
                 continue
     return entries
 
@@ -315,7 +306,7 @@ async def start_command(event: MessageCreated):
 @dp.message_created(F.message.body.text == "/help")
 async def help_command(event: MessageCreated):
     await send_message(get_user_id(event),
-                       "📖 /start - главное\n/my - мои дети\n/status - статус\n/help - помощь\n\n🔑 Введите токен.",
+                       "📖\n/start - главное\n/my - мои дети\n/status - статус\n/help - помощь\n\n🔑 Введите токен.",
                        get_main_keyboard())
 
 
@@ -418,10 +409,7 @@ async def text_handler(event: MessageCreated):
                 return
         await send_message(
             uid,
-            "❌ *Токен не найден!*\n\n"
-            "Проверьте правильность введенного токена.\n"
-            "Если вы уверены, что токен верный — обратитесь в школу.\n\n"
-            "❗ Токены выдаются классным руководителем.",
+            "❌ *Токен не найден!*",
             keyboard
         )
         await ctx.clear()
@@ -469,6 +457,14 @@ async def text_handler(event: MessageCreated):
 async def main():
     load_tokens()
     load_status()
+
+    # Удаляем все webhook перед запуском polling
+    try:
+        await bot.delete_webhook()
+        logging.info("✅ Webhook успешно удален")
+    except Exception as e:
+        logging.warning(f"⚠️ Ошибка при удалении webhook: {e}")
+
     asyncio.create_task(check_sob())
     logging.info("🚀 Бот запущен!")
     await dp.start_polling(bot)

@@ -6,113 +6,287 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>480</width>
-    <height>860</height>
+    <width>600</width>
+    <height>900</height>
    </rect>
   </property>
   <property name="windowTitle">
    <string>СКУД Админ-панель</string>
   </property>
   <property name="styleSheet">
-   <string notr="true">QMainWindow {
-    background-color: #1e1e2e;
+   <string notr="true">
+/* ============================================
+   БАЗОВЫЕ НАСТРОЙКИ
+   ============================================ */
+QMainWindow {
+    background-color: #0f0f1a;
 }
-QLabel {
-    color: #cdd6f4;
+
+QWidget {
+    background-color: transparent;
+    color: #e4e4f0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
+
+/* ============================================
+   ГРУППЫ
+   ============================================ */
 QGroupBox {
-    background-color: #2a2a3e;
-    border: 2px solid #45456a;
-    border-radius: 10px;
-    padding-top: 20px;
-    margin-top: 10px;
-    font-weight: bold;
-    font-size: 14px;
-    color: #cdd6f4;
+    background-color: #181825;
+    border: 1px solid #2a2a40;
+    border-radius: 12px;
+    padding-top: 18px;
+    margin-top: 8px;
+    font-weight: 600;
+    font-size: 13px;
+    color: #e4e4f0;
 }
+
 QGroupBox::title {
     subcontrol-origin: margin;
-    left: 15px;
-    padding: 0 10px 0 10px;
-    color: #89b4fa;
+    left: 16px;
+    padding: 0 12px 0 12px;
+    color: #7f8cbf;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
 }
+
+/* ============================================
+   КНОПКИ
+   ============================================ */
 QPushButton {
-    background-color: #3a3a5e;
-    border: 2px solid #45456a;
+    background-color: #2a2a42;
+    border: none;
     border-radius: 8px;
-    padding: 10px 15px;
-    color: #cdd6f4;
-    font-weight: bold;
-    font-size: 14px;
-}
-QPushButton:hover {
-    background-color: #45456a;
-}
-QPushButton#sendAllBtn {
-    background-color: #89b4fa;
-    color: #1e1e2e;
-}
-QPushButton#sendAllBtn:hover {
-    background-color: #6a9fd8;
-}
-QPushButton#restartBtn {
-    background-color: #f38ba8;
-    color: #1e1e2e;
-}
-QPushButton#restartBtn:hover {
-    background-color: #d45a7a;
-}
-QListWidget {
-    background-color: #1e1e2e;
-    border: 2px solid #45456a;
-    border-radius: 8px;
-    color: #cdd6f4;
-    padding: 5px;
+    padding: 10px 18px;
+    color: #e4e4f0;
+    font-weight: 500;
     font-size: 13px;
 }
-QListWidget::item {
-    padding: 8px 5px;
-    border-bottom: 1px solid #2a2a3e;
+
+QPushButton:hover {
+    background-color: #3a3a5a;
 }
-QListWidget::item:selected {
-    background-color: #3a3a5e;
+
+QPushButton:pressed {
+    background-color: #1a1a32;
 }
-QLineEdit {
-    background-color: #2a2a3e;
-    border: 2px solid #45456a;
-    border-radius: 8px;
-    padding: 10px;
-    color: #cdd6f4;
+
+/* Кнопка "Отправить всем" - градиентная */
+QPushButton#sendAllBtn {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #6c8cff, stop:1 #5a6fd8);
+    color: #ffffff;
+    font-weight: 600;
     font-size: 14px;
+    padding: 12px 20px;
 }
-QLineEdit:focus {
-    border-color: #89b4fa;
+
+QPushButton#sendAllBtn:hover {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #7c9cff, stop:1 #6a7fe8);
 }
-QTextEdit {
-    background-color: #1a1a2e;
-    border: 2px solid #45456a;
-    border-radius: 8px;
-    color: #cdd6f4;
-    font-family: 'Consolas', monospace;
+
+QPushButton#sendAllBtn:pressed {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #5c7cef, stop:1 #4a5fc8);
+}
+
+/* Кнопка "Очистить" - прозрачная, по центру */
+QPushButton#clearBtn {
+    background: transparent;
+    border: 1px solid #3a3a5a;
+    color: #8a8aaa;
     font-size: 12px;
-    padding: 5px;
+    padding: 6px 20px;
+    min-width: 100px;
 }
-QScrollBar:vertical {
-    background-color: #2a2a3e;
-    width: 10px;
-    border-radius: 5px;
+
+QPushButton#clearBtn:hover {
+    background: #2a2a42;
+    border-color: #5a5a7a;
+    color: #e4e4f0;
 }
-QScrollBar::handle:vertical {
-    background-color: #45456a;
-    border-radius: 5px;
+
+/* ============================================
+   ПОЛЯ ВВОДА
+   ============================================ */
+QLineEdit {
+    background-color: #1a1a2e;
+    border: 1px solid #2a2a42;
+    border-radius: 8px;
+    padding: 8px 14px;
+    color: #e4e4f0;
+    font-size: 13px;
+}
+
+QLineEdit:focus {
+    border-color: #6c8cff;
+}
+
+QLineEdit::placeholder {
+    color: #5a5a7a;
+}
+
+QTextEdit {
+    background-color: #12121f;
+    border: 1px solid #2a2a42;
+    border-radius: 8px;
+    color: #b4b4d0;
+    font-family: 'JetBrains Mono', 'Consolas', monospace;
+    font-size: 12px;
+    padding: 8px;
+}
+
+QTextEdit:focus {
+    border-color: #6c8cff;
+}
+
+/* ============================================
+   ТАБЛИЦА
+   ============================================ */
+QTableWidget {
+    background-color: #12121f;
+    border: 1px solid #2a2a42;
+    border-radius: 8px;
+    color: #e4e4f0;
+    font-size: 13px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    gridline-color: #1a1a2e;
+}
+
+QTableWidget::item {
+    padding: 6px 10px;
+    border: none;
+    font-size: 13px;
+}
+
+QTableWidget::item:selected {
+    background-color: #2a2a4a;
+}
+
+QHeaderView::section {
+    background-color: #181825;
+    border: none;
+    border-bottom: 1px solid #2a2a42;
+    padding: 8px 10px;
+    color: #7f8cbf;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+QTableWidget QTableCornerButton::section {
+    background-color: #181825;
+    border: none;
+}
+
+/* ============================================
+   КОМБОБОКС
+   ============================================ */
+QComboBox {
+    background-color: #1a1a2e;
+    border: 1px solid #2a2a42;
+    border-radius: 8px;
+    padding: 6px 12px;
+    color: #e4e4f0;
+    font-size: 13px;
     min-height: 30px;
 }
-QScrollBar::handle:vertical:hover {
-    background-color: #89b4fa;
+
+QComboBox:hover {
+    border-color: #3a3a5a;
 }
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+
+QComboBox:focus {
+    border-color: #6c8cff;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 20px;
+}
+
+QComboBox::down-arrow {
+    image: none;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 4px solid #7f8cbf;
+    margin-right: 4px;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #1a1a2e;
+    border: 1px solid #2a2a42;
+    border-radius: 8px;
+    selection-background-color: #2a2a4a;
+    color: #e4e4f0;
+    padding: 4px;
+}
+
+/* ============================================
+   ЛЕЙБЛЫ
+   ============================================ */
+QLabel {
+    color: #b4b4d0;
+    font-size: 13px;
+}
+
+QLabel[class="stat"] {
+    color: #e4e4f0;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+/* ============================================
+   СКРОЛЛБАРЫ
+   ============================================ */
+QScrollBar:vertical {
+    background-color: transparent;
+    width: 4px;
+    border-radius: 2px;
+}
+
+QScrollBar::handle:vertical {
+    background-color: #3a3a5a;
+    border-radius: 2px;
+    min-height: 30px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background-color: #5a5a7a;
+}
+
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {
     height: 0px;
-}</string>
+}
+
+QScrollBar:horizontal {
+    background-color: transparent;
+    height: 4px;
+    border-radius: 2px;
+}
+
+QScrollBar::handle:horizontal {
+    background-color: #3a3a5a;
+    border-radius: 2px;
+    min-width: 30px;
+}
+
+QScrollBar::handle:horizontal:hover {
+    background-color: #5a5a7a;
+}
+
+QScrollBar::add-line:horizontal,
+QScrollBar::sub-line:horizontal {
+    width: 0px;
+}
+</string>
   </property>
   <widget class="QWidget" name="centralwidget">
    <layout class="QVBoxLayout" name="mainLayout">
@@ -120,31 +294,40 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
      <number>10</number>
     </property>
     <property name="leftMargin">
-     <number>10</number>
+     <number>12</number>
     </property>
     <property name="topMargin">
-     <number>10</number>
+     <number>12</number>
     </property>
     <property name="rightMargin">
-     <number>10</number>
+     <number>12</number>
     </property>
     <property name="bottomMargin">
-     <number>10</number>
+     <number>12</number>
     </property>
 
-    <!-- СТАТИСТИКА -->
+    <!-- ========== СТАТИСТИКА ========== -->
     <item>
      <widget class="QGroupBox" name="statsGroup">
       <property name="title">
        <string>📊 Статистика</string>
       </property>
       <layout class="QVBoxLayout" name="statsLayout">
+       <property name="spacing">
+        <number>6</number>
+       </property>
        <item>
         <layout class="QHBoxLayout" name="statsRow1">
+         <property name="spacing">
+          <number>20</number>
+         </property>
          <item>
           <widget class="QLabel" name="usersLabel">
            <property name="text">
             <string>👨‍👩‍👧‍👦 Пользователи: 0</string>
+           </property>
+           <property name="class" stdset="0">
+            <string>stat</string>
            </property>
           </widget>
          </item>
@@ -153,16 +336,18 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
            <property name="text">
             <string>📊 Сегодня: 0</string>
            </property>
+           <property name="class" stdset="0">
+            <string>stat</string>
+           </property>
           </widget>
          </item>
-        </layout>
-       </item>
-       <item>
-        <layout class="QHBoxLayout" name="statsRow2">
          <item>
           <widget class="QLabel" name="statusLabel">
            <property name="text">
-            <string>🟢 Статус: Онлайн</string>
+            <string>🌐 Интернет: Есть ✅</string>
+           </property>
+           <property name="class" stdset="0">
+            <string>stat</string>
            </property>
           </widget>
          </item>
@@ -171,7 +356,23 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
            <property name="text">
             <string>📖 Чтение: --:--</string>
            </property>
+           <property name="class" stdset="0">
+            <string>stat</string>
+           </property>
           </widget>
+         </item>
+         <item>
+          <spacer name="horizontalSpacer">
+           <property name="orientation">
+            <enum>Qt::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
          </item>
         </layout>
        </item>
@@ -179,30 +380,64 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
      </widget>
     </item>
 
-    <!-- ТОКЕНЫ -->
+    <!-- ========== ТОКЕНЫ ========== -->
     <item>
      <widget class="QGroupBox" name="tokensGroup">
       <property name="title">
-       <string>🔑 Список токенов</string>
+       <string>🔑 Управление токенами</string>
       </property>
-      <layout class="QVBoxLayout" name="tokensLayout"/>
+      <layout class="QVBoxLayout" name="tokensLayout">
+       <property name="spacing">
+        <number>5</number>
+       </property>
+       <property name="leftMargin">
+        <number>8</number>
+       </property>
+       <property name="topMargin">
+        <number>8</number>
+       </property>
+       <property name="rightMargin">
+        <number>8</number>
+       </property>
+       <property name="bottomMargin">
+        <number>8</number>
+       </property>
+      </layout>
      </widget>
     </item>
 
-    <!-- СООБЩЕНИЯ -->
+    <!-- ========== СООБЩЕНИЯ ========== -->
     <item>
      <widget class="QGroupBox" name="messageGroup">
       <property name="title">
-       <string>✉️ Форма для сообщения</string>
+       <string>✉️ Отправить сообщение</string>
+      </property>
+      <property name="maximumHeight">
+       <number>170</number>
       </property>
       <layout class="QVBoxLayout" name="messageLayout">
+       <property name="spacing">
+        <number>6</number>
+       </property>
+       <property name="leftMargin">
+        <number>10</number>
+       </property>
+       <property name="topMargin">
+        <number>10</number>
+       </property>
+       <property name="rightMargin">
+        <number>10</number>
+       </property>
+       <property name="bottomMargin">
+        <number>10</number>
+       </property>
        <item>
         <widget class="QTextEdit" name="messageInput">
          <property name="placeholderText">
           <string>Введите сообщение для всех родителей...</string>
          </property>
          <property name="maximumHeight">
-          <number>80</number>
+          <number>70</number>
          </property>
         </widget>
        </item>
@@ -217,24 +452,42 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
      </widget>
     </item>
 
-    <!-- ТЕРМИНАЛ -->
+    <!-- ========== ТЕРМИНАЛ ========== -->
     <item>
      <widget class="QGroupBox" name="terminalGroup">
       <property name="title">
-       <string>💻 Терминал событий (Логирование)</string>
+       <string>💻 Логи</string>
+      </property>
+      <property name="maximumHeight">
+       <number>170</number>
       </property>
       <layout class="QVBoxLayout" name="terminalLayout">
+       <property name="spacing">
+        <number>6</number>
+       </property>
+       <property name="leftMargin">
+        <number>10</number>
+       </property>
+       <property name="topMargin">
+        <number>10</number>
+       </property>
+       <property name="rightMargin">
+        <number>10</number>
+       </property>
+       <property name="bottomMargin">
+        <number>10</number>
+       </property>
        <item>
         <widget class="QTextEdit" name="terminal">
          <property name="readOnly">
           <bool>true</bool>
          </property>
          <property name="maximumHeight">
-          <number>150</number>
+          <number>100</number>
          </property>
          <property name="font">
           <font>
-           <family>Consolas</family>
+           <family>JetBrains Mono</family>
            <pointsize>10</pointsize>
           </font>
          </property>
@@ -242,6 +495,22 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
        </item>
        <item>
         <layout class="QHBoxLayout" name="terminalButtons">
+         <property name="spacing">
+          <number>0</number>
+         </property>
+         <item>
+          <spacer name="horizontalSpacerLeft">
+           <property name="orientation">
+            <enum>Qt::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
          <item>
           <widget class="QPushButton" name="clearBtn">
            <property name="text">
@@ -250,11 +519,17 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
           </widget>
          </item>
          <item>
-          <widget class="QPushButton" name="restartBtn">
-           <property name="text">
-            <string>🔄 Перезапустить бота</string>
+          <spacer name="horizontalSpacerRight">
+           <property name="orientation">
+            <enum>Qt::Horizontal</enum>
            </property>
-          </widget>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
          </item>
         </layout>
        </item>

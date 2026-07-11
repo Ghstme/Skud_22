@@ -58,33 +58,52 @@ class MainWindow(QMainWindow):
 
     def init_widgets(self):
         """Настройка виджетов"""
+        # Создаем виджет токенов
         self.tokens_widget = TokensWidget(self.db)
         self.tokens_widget.log_signal.connect(self.log)
 
+        # Находим group box для токенов и добавляем виджет
         if hasattr(self, 'tokensGroup'):
+            # Очищаем существующий layout
             layout = self.tokensGroup.layout()
-            if layout:
-                while layout.count():
-                    item = layout.takeAt(0)
-                    if item.widget():
-                        item.widget().deleteLater()
-                layout.addWidget(self.tokens_widget)
-                layout.setStretchFactor(self.tokens_widget, 1)
+            if layout is None:
+                layout = QVBoxLayout(self.tokensGroup)
+                self.tokensGroup.setLayout(layout)
 
+            # Очищаем все виджеты из layout
+            while layout.count():
+                item = layout.takeAt(0)
+                if item.widget():
+                    item.widget().deleteLater()
+
+            # Добавляем наш виджет
+            layout.addWidget(self.tokens_widget)
+            layout.setContentsMargins(10, 10, 10, 10)
+        else:
+            self.log("❌ tokensGroup не найден в UI", 'red')
+
+        # Создаем виджет терминала
         self.terminal_widget = TerminalWidget()
         self.terminal_widget.log_signal.connect(self.log)
 
+        # Находим group box для терминала и добавляем виджет
         if hasattr(self, 'terminalGroup'):
             layout = self.terminalGroup.layout()
-            if layout:
-                for i in range(layout.count()):
-                    item = layout.itemAt(i)
-                    if item and item.widget() and item.widget().objectName() == "terminal":
-                        old_widget = item.widget()
-                        layout.removeItem(item)
-                        old_widget.deleteLater()
-                        layout.insertWidget(i, self.terminal_widget)
-                        break
+            if layout is None:
+                layout = QVBoxLayout(self.terminalGroup)
+                self.terminalGroup.setLayout(layout)
+
+            # Очищаем все виджеты из layout
+            while layout.count():
+                item = layout.takeAt(0)
+                if item.widget():
+                    item.widget().deleteLater()
+
+            # Добавляем наш виджет
+            layout.addWidget(self.terminal_widget)
+            layout.setContentsMargins(10, 10, 10, 10)
+        else:
+            self.log("❌ terminalGroup не найден в UI", 'red')
 
     def init_signals(self):
         """Подключение сигналов"""
@@ -114,22 +133,16 @@ class MainWindow(QMainWindow):
             self.todayLabel.setText(f"📊 Сегодня: {stats.get('today', 0)}")
 
         if hasattr(self, 'statusLabel'):
-            status = stats.get('status', 'unknown')
-            if status == 'online':
-                self.statusLabel.setText("🟢 Статус: Онлайн")
+            internet = stats.get('internet', 'unknown')
+            if internet == 'online':
+                self.statusLabel.setText("🌐 Интернет: Есть ✅")
                 self.statusLabel.setStyleSheet("color: #a6e3a1;")
-            elif status == 'offline':
-                self.statusLabel.setText("🔴 Статус: Офлайн")
+            elif internet == 'offline':
+                self.statusLabel.setText("🌐 Интернет: НЕТ ❌")
                 self.statusLabel.setStyleSheet("color: #f38ba8;")
-            elif status == 'no_internet':
-                self.statusLabel.setText("🌐 Нет интернета")
-                self.statusLabel.setStyleSheet("color: #f9e2af;")
-            elif status == 'no_token':
-                self.statusLabel.setText("⚠️ Нет токена")
-                self.statusLabel.setStyleSheet("color: #f9e2af;")
             else:
-                self.statusLabel.setText("⚪ Статус: Неизвестно")
-                self.statusLabel.setStyleSheet("color: #a6adc8;")
+                self.statusLabel.setText("🌐 Интернет: Неизвестно")
+                self.statusLabel.setStyleSheet("color: #f9e2af;")
 
         if hasattr(self, 'lastReadLabel'):
             last_read = stats.get('last_read', '--:--:--')
@@ -149,6 +162,11 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Ошибка", "Введите сообщение")
             return
 
+        # Проверяем интернет
+        if not self.db.is_internet_available():
+            QMessageBox.critical(self, "Ошибка", "Нет подключения к интернету!\nПроверьте соединение.")
+            return
+
         tokens = self.db.get_tokens()
         parents = set()
         for token in tokens:
@@ -159,26 +177,58 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Ошибка", "Нет привязанных родителей")
             return
 
+        # Подтверждение
+        reply = QMessageBox.question(
+            self, "Подтверждение",
+            f"Отправить сообщение всем родителям?\n\nКоличество родителей: {len(parents)}\n\nСообщение:\n{message}",
+            QMessageBox.Yes | QMessageBox.No
+        )
+
+        if reply != QMessageBox.Yes:
+            return
+
         try:
             from maxapi import Bot
+            import asyncio
 
             bot = Bot(BOT_TOKEN)
 
             sent_count = 0
+            failed = []
+
+            # Создаем цикл событий для отправки
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+
             for parent_id in parents:
                 try:
-                    bot.send_message(
-                        chat_id=int(parent_id),
-                        text=f"📢 *Сообщение от администрации:*\n\n{message}",
-                        format="markdown"
+                    loop.run_until_complete(
+                        bot.send_message(
+                            chat_id=int(parent_id),
+                            text=f"📢 *Сообщение от администрации:*\n\n{message}",
+                            format="markdown"
+                        )
                     )
                     sent_count += 1
+                    self.log(f"✅ Отправлено родителю {parent_id}", 'green')
                 except Exception as e:
+                    failed.append(str(parent_id))
                     self.log(f"❌ Ошибка отправки {parent_id}: {e}", 'red')
 
+            loop.close()
+
+            if failed:
+                QMessageBox.warning(self, "Частичный успех",
+                    f"✅ Отправлено: {sent_count}\n"
+                    f"❌ Не доставлено: {len(failed)}\n\n"
+                    f"ID не доставленных: {', '.join(failed[:10])}")
+            else:
+                QMessageBox.information(self, "Успех",
+                    f"✅ Сообщение отправлено {sent_count} родителям")
+
             self.log(f"📨 Отправлено сообщение {sent_count} родителям", 'blue')
-            QMessageBox.information(self, "Успех", f"Сообщение отправлено {sent_count} родителям")
             self.messageInput.clear()
+
         except Exception as e:
             self.log(f"❌ Ошибка отправки: {e}", 'red')
             QMessageBox.critical(self, "Ошибка", f"Ошибка отправки: {e}")
