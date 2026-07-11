@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from logging.handlers import RotatingFileHandler
 import os
 import csv
 import re
@@ -10,28 +11,38 @@ from maxapi import Bot, Dispatcher, F
 from maxapi.types import MessageCreated, BotStarted, MessageButton
 from maxapi.utils.inline_keyboard import InlineKeyboardBuilder
 from maxapi.context import MemoryContext, StatesGroup, State
-
 import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from config import SOB_FILE, TOKENS_FILE, LAST_FILE, STATUS_FILE, CHECK_INTERVAL, ENV_FILE, BOT_LOG_FILE
-from message_log import record_sent_message
+from config import SOB_FILE, TOKENS_FILE, LAST_FILE, STATUS_FILE, CHECK_INTERVAL, ENV_FILE, BOT_DIR
 
 load_dotenv(ENV_FILE)
 TOKEN = os.getenv("MAX_BOT_TOKEN")
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler(BOT_LOG_FILE, encoding='utf-8'),
-        logging.StreamHandler(),
-    ],
+log_file = Path(__file__).parent.parent / "data" / "bot.log"
+log_file.parent.mkdir(parents=True, exist_ok=True)
+
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
+formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+
+file_handler = RotatingFileHandler(
+    log_file,
+    maxBytes=5 * 1024 * 1024,
+    backupCount=3,
+    encoding='utf-8'
 )
+file_handler.setLevel(logging.INFO)
+file_handler.setFormatter(formatter)
+logger.addHandler(file_handler)
+
+console_handler = logging.StreamHandler()
+console_handler.setLevel(logging.INFO)
+console_handler.setFormatter(formatter)
+logger.addHandler(console_handler)
 
 bot = Bot(TOKEN)
 dp = Dispatcher()
-
 card_to_child = {}
 chat_to_token = {}
 child_status = {}
@@ -45,7 +56,8 @@ class AddChildDialog(StatesGroup):
 def get_main_keyboard():
     builder = InlineKeyboardBuilder()
     builder.row(MessageButton(text="👤 Мои дети"), MessageButton(text="📊 Статус"))
-    builder.row(MessageButton(text="➕ Добавить ребенка"), MessageButton(text="❓ Помощь"))
+    builder.row(MessageButton(text="📜 История"), MessageButton(text="➕ Добавить ребенка"))
+    builder.row(MessageButton(text="❓ Помощь"))
     return builder.as_markup()
 
 
@@ -73,8 +85,24 @@ def update_status(card_number, event_text, cod=''):
     elif 'выход' in event_lower:
         status = 'out'
         direction = "Выход"
-    cod_text = event_text
-
+    else:
+        if cod == '5':
+            prev = child_status.get(card_number, {}).get('status', 'out')
+            status = 'in' if prev == 'out' else 'out'
+            direction = "Вход" if status == 'in' else "Выход"
+        elif cod == '17':
+            prev = child_status.get(card_number, {}).get('status', 'out')
+            status = 'in' if prev == 'out' else 'out'
+            direction = "Вход" if status == 'in' else "Выход"
+        else:
+            status = 'out'
+            direction = "Выход"
+    if cod == '5':
+        cod_text = "разрешен"
+    elif cod == '17':
+        cod_text = "совершен"
+    else:
+        cod_text = event_text
     child_status[card_number] = {
         'status': status,
         'time': datetime.now().isoformat(),
@@ -115,10 +143,18 @@ def load_tokens():
             card = row['card_number'].strip()
             token = row['token'].strip()
             chat_id = row.get('parent_chat_id', '').strip()
-            card_to_child[card] = {'name': row['child_name'], 'class': row['child_class'], 'token': token,
-                                   'chat_id': chat_id}
+            chat_ids = []
             if chat_id:
-                chat_to_token[chat_id] = token
+                chat_ids = [cid.strip() for cid in chat_id.split(',') if cid.strip()]
+            card_to_child[card] = {
+                'name': row['child_name'],
+                'class': row['child_class'],
+                'token': token,
+                'chat_ids': chat_ids
+            }
+            for cid in chat_ids:
+                if cid:
+                    chat_to_token[cid] = token
 
 
 def save_chat(token, chat_id):
@@ -126,27 +162,37 @@ def save_chat(token, chat_id):
     updated = False
     with open(TOKENS_FILE, 'r', encoding='utf-8') as f:
         reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
         for row in reader:
-            if row['token'] == token and not row.get('parent_chat_id'):
-                row['parent_chat_id'] = str(chat_id)
-                updated = True
+            if row['token'] == token:
+                existing_chat_ids = row.get('parent_chat_id', '').strip()
+                chat_ids_list = [cid.strip() for cid in existing_chat_ids.split(',') if cid.strip()]
+                if str(chat_id) not in chat_ids_list:
+                    chat_ids_list.append(str(chat_id))
+                    row['parent_chat_id'] = ','.join(chat_ids_list)
+                    updated = True
             rows.append(row)
     if not updated:
         return False
     with open(TOKENS_FILE, 'w', encoding='utf-8', newline='') as f:
-        writer = csv.DictWriter(f, fieldnames=reader.fieldnames)
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
-        writer.writerows(rows)
+        for row in rows:
+            filtered_row = {key: row.get(key, '') for key in fieldnames}
+            writer.writerow(filtered_row)
     chat_to_token[str(chat_id)] = token
     for data in card_to_child.values():
         if data['token'] == token:
-            data['chat_id'] = str(chat_id)
+            if str(chat_id) not in data['chat_ids']:
+                data['chat_ids'].append(str(chat_id))
     return True
 
 
 def get_children_by_parent(chat_id):
+    chat_id_str = str(chat_id)
     return [{'card': c, 'name': d['name'], 'class': d['class'], 'token': d['token']}
-            for c, d in card_to_child.items() if d.get('chat_id') == str(chat_id)]
+            for c, d in card_to_child.items()
+            if chat_id_str in d.get('chat_ids', [])]
 
 
 def get_last():
@@ -176,11 +222,9 @@ def save_last(dt):
 def parse_sob():
     if not Path(SOB_FILE).exists():
         return []
-
     last = get_last()
     now = datetime.now()
     entries = []
-
     with open(SOB_FILE, 'r', encoding='utf-8') as f:
         for line in f.readlines()[1:]:
             if not line.strip():
@@ -201,10 +245,8 @@ def parse_sob():
                     card_number = match.group(1)
                 else:
                     card_number = card_raw
-
                 sobit = parts[9].strip()
                 cod = parts[8].strip()
-
                 if 'разрешен' not in sobit.lower():
                     continue
                 if card_number:
@@ -222,6 +264,49 @@ def parse_sob():
                 logging.warning(f"Ошибка парсинга строки: {e}")
                 continue
     return entries
+
+
+def get_child_history(card_number, limit=20):
+    if not Path(SOB_FILE).exists():
+        return []
+    history = []
+    with open(SOB_FILE, 'r', encoding='utf-8') as f:
+        for line in f.readlines()[1:]:
+            if not line.strip():
+                continue
+            parts = [p.strip('"') for p in line.strip().split(';')]
+            if len(parts) < 10:
+                continue
+            try:
+                card_raw = parts[7].strip()
+                import re
+                match = re.search(r'\(([^)]+)\)', card_raw)
+                if match:
+                    current_card = match.group(1)
+                else:
+                    current_card = card_raw
+                if current_card != card_number:
+                    continue
+                sobit = parts[9].strip()
+                if 'разрешен' not in sobit.lower():
+                    continue
+                dt = datetime.strptime(f"{parts[0]} {parts[1]}", "%d.%m.%Y %H:%M:%S")
+                event_lower = sobit.lower()
+                if 'вход' in event_lower:
+                    event_type = "🚪 Вход"
+                elif 'выход' in event_lower:
+                    event_type = "🚪 Выход"
+                else:
+                    event_type = "🔄 Другое"
+                history.append({
+                    'datetime': dt,
+                    'event': event_type,
+                    'event_text': sobit
+                })
+            except Exception as e:
+                continue
+    history.sort(key=lambda x: x['datetime'], reverse=True)
+    return history[:limit]
 
 
 async def get_context(chat_id, user_id):
@@ -247,7 +332,6 @@ async def send_message(chat_id, text, keyboard=None):
 async def check_sob():
     global last_time
     last_time = get_last()
-
     while True:
         try:
             entries = parse_sob()
@@ -256,7 +340,8 @@ async def check_sob():
                 for e in entries:
                     if e['card_number'] in card_to_child:
                         data = card_to_child[e['card_number']]
-                        if data.get('chat_id'):
+                        chat_ids = data.get('chat_ids', [])
+                        if chat_ids:
                             sobit = e.get('sobit', '')
                             event_lower = sobit.lower()
                             if 'выход' in event_lower and 'разрешен' in event_lower:
@@ -270,14 +355,18 @@ async def check_sob():
                                 f"{event_text}\n"
                                 f"🕐 {e['datetime'].strftime('%d.%m.%Y %H:%M:%S')}"
                             )
-                            await send_message(data['chat_id'], message)
-                            record_sent_message(data['chat_id'], 'auto')
+                            for chat_id in chat_ids:
+                                if chat_id:
+                                    try:
+                                        await send_message(chat_id, message)
+                                    except Exception as ex:
+                                        logging.error(f"Ошибка отправки сообщения {chat_id}: {ex}")
                 last_sent_time = entries[-1]['datetime']
                 if last_time is None or last_sent_time > last_time:
                     last_time = last_sent_time
                     save_last(last_time)
-        except:
-            pass
+        except Exception as e:
+            logging.error(f"Ошибка в check_sob: {e}")
         await asyncio.sleep(CHECK_INTERVAL)
 
 
@@ -294,7 +383,8 @@ async def on_start(event: BotStarted):
     👨‍👩‍👧‍👦 Для нескольких детей — введите токены по очереди.
 
     ❓ /help - помощь
-    📊 /status - статус ребенка""",
+    📊 /status - статус ребенка
+    📜 /history - история проходов""",
         get_main_keyboard()
     )
 
@@ -315,7 +405,7 @@ async def start_command(event: MessageCreated):
 @dp.message_created(F.message.body.text == "/help")
 async def help_command(event: MessageCreated):
     await send_message(get_user_id(event),
-                       "📖\n/start - главное\n/my - мои дети\n/status - статус\n/help - помощь\n\n🔑 Введите токен.",
+                       "📖 /start - главное\n/my - мои дети\n/status - статус\n/history - история проходов\n/help - помощь\n\n🔑 Введите токен.",
                        get_main_keyboard())
 
 
@@ -345,6 +435,42 @@ async def my_command(event: MessageCreated):
         [f"{i + 1}. 👤 *{c['name']}*\n   📚 {c['class']}\n   🔑 `{c['token']}`\n   🪪 Карта: `{c['card']}`\n" for i, c in
          enumerate(children)])
     await send_message(uid, text, get_main_keyboard())
+
+
+@dp.message_created(F.message.body.text == "/history")
+async def history_command(event: MessageCreated):
+    uid = get_user_id(event)
+    load_tokens()
+    children = get_children_by_parent(uid)
+    if not children:
+        await send_message(uid, "⚠️ Нет привязанных детей.", get_main_keyboard())
+        return
+    if len(children) == 1:
+        child = children[0]
+        history = get_child_history(child['card'], limit=20)
+        if not history:
+            await send_message(
+                uid,
+                f"📜 *История проходов для {child['name']}*\n\n"
+                f"❌ История не найдена.",
+                get_main_keyboard()
+            )
+            return
+        text = f"📜 *История проходов для {child['name']}*\n\n"
+        for h in history:
+            text += f"{h['datetime'].strftime('%d.%m %H:%M')} - {h['event']}\n"
+        await send_message(uid, text, get_main_keyboard())
+    else:
+        text = "👨‍👩‍👧‍👦 *Выберите ребенка для просмотра истории:*\n\n"
+        for i, child in enumerate(children):
+            text += f"{i + 1}. {child['name']} ({child['class']})\n"
+        text += f"\n📝 Введите номер ребенка (1-{len(children)})"
+        await send_message(uid, text, get_main_keyboard())
+
+
+@dp.message_created(F.message.body.text == "📜 История")
+async def history_button(event: MessageCreated):
+    await history_command(event)
 
 
 @dp.message_created(F.message.body.text == "👤 Мои дети")
@@ -382,13 +508,10 @@ async def text_handler(event: MessageCreated):
     uid = get_user_id(event)
     text = event.message.body.text.strip()
     keyboard = get_main_keyboard()
-
-    if text in ["👤 Мои дети", "📊 Статус", "➕ Добавить ребенка", "❓ Помощь"]:
+    if text in ["👤 Мои дети", "📊 Статус", "📜 История", "➕ Добавить ребенка", "❓ Помощь"]:
         return
-
     ctx = await get_context(uid, uid)
     state = await ctx.get_state()
-
     if state == AddChildDialog.token:
         if not re.match(r'^\d{5}$', text):
             await send_message(uid, "❌ Токен должен состоять из 5 цифр.\n📝 Пример: `12345`", keyboard)
@@ -396,11 +519,8 @@ async def text_handler(event: MessageCreated):
         load_tokens()
         for card, data in card_to_child.items():
             if data['token'] == text:
-                if data.get('chat_id') and data['chat_id'] != str(uid):
-                    await send_message(uid, f"⚠️ {data['name']} уже привязан(-а) к другому родителю.", keyboard)
-                    await ctx.clear()
-                    return
-                if data.get('chat_id') == str(uid):
+                chat_ids = data.get('chat_ids', [])
+                if str(uid) in chat_ids:
                     await send_message(uid, f"✅ {data['name']} уже привязан(-а) к вам.", keyboard)
                     await ctx.clear()
                     return
@@ -418,12 +538,34 @@ async def text_handler(event: MessageCreated):
                 return
         await send_message(
             uid,
-            "❌ *Токен не найден!*",
+            "❌ *Токен не найден!*\n\n"
+            "Проверьте правильность введенного токена.\n"
+            "Если вы уверены, что токен верный — обратитесь в школу.\n\n"
+            "❗ Токены выдаются классным руководителем.",
             keyboard
         )
         await ctx.clear()
         return
-
+    load_tokens()
+    children = get_children_by_parent(uid)
+    if children and len(children) > 1 and text.isdigit():
+        child_index = int(text) - 1
+        if 0 <= child_index < len(children):
+            child = children[child_index]
+            history = get_child_history(child['card'], limit=20)
+            if not history:
+                await send_message(
+                    uid,
+                    f"📜 *История проходов для {child['name']}*\n\n"
+                    f"❌ История не найдена.",
+                    keyboard
+                )
+                return
+            history_text = f"📜 *История проходов для {child['name']}*\n\n"
+            for h in history:
+                history_text += f"{h['datetime'].strftime('%d.%m.%Y %H:%M')} - {h['event']}\n"
+            await send_message(uid, history_text, keyboard)
+            return
     if not re.match(r'^\d{5}$', text):
         await send_message(
             uid,
@@ -434,15 +576,12 @@ async def text_handler(event: MessageCreated):
             keyboard
         )
         return
-
     load_tokens()
     for card, data in card_to_child.items():
         if data['token'] == text:
-            if data.get('chat_id') and data['chat_id'] != str(uid):
-                await send_message(uid, f"⚠️ {data['name']} уже привязан к другому родителю.", keyboard)
-                return
-            if data.get('chat_id') == str(uid):
-                await send_message(uid, f"✅ {data['name']} уже привязан к вам.", keyboard)
+            chat_ids = data.get('chat_ids', [])
+            if str(uid) in chat_ids:
+                await send_message(uid, f"✅ {data['name']} уже привязан(-а) к вам.", keyboard)
                 return
             if save_chat(text, uid):
                 await send_message(
@@ -466,14 +605,11 @@ async def text_handler(event: MessageCreated):
 async def main():
     load_tokens()
     load_status()
-
-    # Удаляем все webhook перед запуском polling
     try:
         await bot.delete_webhook()
         logging.info("✅ Webhook успешно удален")
     except Exception as e:
         logging.warning(f"⚠️ Ошибка при удалении webhook: {e}")
-
     asyncio.create_task(check_sob())
     logging.info("🚀 Бот запущен!")
     await dp.start_polling(bot)

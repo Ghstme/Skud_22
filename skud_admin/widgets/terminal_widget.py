@@ -50,7 +50,6 @@ class TerminalWidget(QWidget):
         self._watcher = QFileSystemWatcher(self)
         self._watcher.addPath(str(self.log_path))
         self._watcher.fileChanged.connect(self._on_log_changed)
-        self._watcher.fileChanged.connect(lambda: None)
 
     def _on_log_changed(self, _path):
         self._read_new_lines()

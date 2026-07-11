@@ -3,15 +3,15 @@ import shutil
 from pathlib import Path
 from datetime import datetime
 
-from config import BOT_DIR
+from config import DATA_DIR
 
 
 class LogCleaner:
     def __init__(self):
-        self.bot_dir = Path(BOT_DIR)
-        self.message_log = self.bot_dir / "messages_sent.jsonl"
-        self.guard_log = self.bot_dir / "GuardLight.sob"
-        self.last_clean_file = self.bot_dir / ".last_clean.json"
+        self.data_dir = Path(DATA_DIR)
+        self.message_log = self.data_dir / "messages_sent.jsonl"
+        self.guard_log = self.data_dir / "GuardLight.sob"
+        self.last_clean_file = self.data_dir / ".last_clean.json"
 
     def clean_message_log(self):
         if self.message_log.exists():
@@ -44,7 +44,7 @@ class LogCleaner:
                 self.clean_message_log()
             self.save_last_clean(now.strftime('%Y-%m-%d'), last.get('guard_log'))
 
-        if now.weekday() == 2:  # Среда
+        if now.weekday() == 2:
             current_week = now.strftime('%Y-W%W')
             if last.get('guard_log', '')[:8] != current_week:
                 if now.hour == 23 and now.minute == 59:

@@ -24,7 +24,6 @@ class Database:
     def get_tokens(self) -> List[Dict]:
         if not self.tokens_file.exists():
             return []
-
         tokens = []
         try:
             with open(self.tokens_file, 'r', encoding='utf-8') as f:
@@ -51,7 +50,6 @@ class Database:
             'last_read': None,
             'internet': 'online' if is_internet_available() else 'offline'
         }
-
         if self.last_file.exists():
             try:
                 with open(self.last_file, 'r') as f:
@@ -60,7 +58,6 @@ class Database:
                         stats['last_read'] = datetime.fromisoformat(content).strftime('%d.%m.%Y %H:%M:%S')
             except:
                 pass
-
         return stats
 
     def get_today_sent_messages(self) -> int:
@@ -74,19 +71,17 @@ class Database:
     def get_today_entries(self) -> int:
         if not self.sob_file.exists():
             return 0
-
         today = datetime.now().strftime('%d.%m.%Y')
         try:
             with open(self.sob_file, 'r', encoding='utf-8') as f:
                 return sum(1 for line in f.readlines()[1:]
-                           if line.strip() and line.split(';')[0].strip('"') == today)
+                          if line.strip() and line.split(';')[0].strip('"') == today)
         except:
             return 0
 
     def get_last_entries(self, limit: int = 20) -> List[Dict]:
         if not self.sob_file.exists():
             return []
-
         try:
             with open(self.sob_file, 'r', encoding='utf-8') as f:
                 lines = f.readlines()[1:]
