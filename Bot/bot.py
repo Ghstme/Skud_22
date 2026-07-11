@@ -14,12 +14,20 @@ from maxapi.context import MemoryContext, StatesGroup, State
 import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from config import SOB_FILE, TOKENS_FILE, LAST_FILE, STATUS_FILE, CHECK_INTERVAL, ENV_FILE
+from config import SOB_FILE, TOKENS_FILE, LAST_FILE, STATUS_FILE, CHECK_INTERVAL, ENV_FILE, BOT_LOG_FILE
+from message_log import record_sent_message
 
 load_dotenv(ENV_FILE)
 TOKEN = os.getenv("MAX_BOT_TOKEN")
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler(BOT_LOG_FILE, encoding='utf-8'),
+        logging.StreamHandler(),
+    ],
+)
 
 bot = Bot(TOKEN)
 dp = Dispatcher()
@@ -263,6 +271,7 @@ async def check_sob():
                                 f"🕐 {e['datetime'].strftime('%d.%m.%Y %H:%M:%S')}"
                             )
                             await send_message(data['chat_id'], message)
+                            record_sent_message(data['chat_id'], 'auto')
                 last_sent_time = entries[-1]['datetime']
                 if last_time is None or last_sent_time > last_time:
                     last_time = last_sent_time

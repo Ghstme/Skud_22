@@ -1,21 +1,11 @@
-"""
-Модуль для работы с данными
-"""
-
 import csv
-import json
-import logging
 from datetime import datetime
 from pathlib import Path
 from typing import List, Dict
 import socket
 
-# ============================================
-# ПРОВЕРКА ИНТЕРНЕТА
-# ============================================
 
 def is_internet_available() -> bool:
-    """Проверяет доступность интернета"""
     try:
         socket.create_connection(("8.8.8.8", 53), timeout=3)
         return True
@@ -24,8 +14,6 @@ def is_internet_available() -> bool:
 
 
 class Database:
-    """Класс для работы с данными"""
-
     def __init__(self, sob_file: str, tokens_file: str, last_file: str, status_file: str, bot_token: str = None):
         self.sob_file = Path(sob_file)
         self.tokens_file = Path(tokens_file)
@@ -33,123 +21,76 @@ class Database:
         self.status_file = Path(status_file)
         self.bot_token = bot_token
 
-        logging.info(f"📁 Путь к tokens.csv: {self.tokens_file}")
-        logging.info(f"📁 Файл существует: {self.tokens_file.exists()}")
-
-        if self.bot_token:
-            logging.info(f"✅ Токен бота загружен: {self.bot_token[:10]}...")
-        else:
-            logging.warning("⚠️ Токен бота НЕ ЗАГРУЖЕН!")
-
     def get_tokens(self) -> List[Dict]:
-        """Получение списка токенов"""
         if not self.tokens_file.exists():
-            logging.warning(f"⚠️ Файл токенов не найден: {self.tokens_file}")
             return []
 
         tokens = []
         try:
             with open(self.tokens_file, 'r', encoding='utf-8') as f:
-                # Читаем заголовки
                 reader = csv.DictReader(f, delimiter=',')
-                fieldnames = reader.fieldnames
-                logging.info(f"📋 Заголовки CSV: {fieldnames}")
-
                 for row in reader:
-                    token_data = {
+                    tokens.append({
                         'token': row.get('token', '').strip(),
                         'card': row.get('card_number', '').strip(),
                         'name': row.get('child_name', '').strip(),
                         'class': row.get('child_class', '').strip(),
                         'parent_id': row.get('parent_chat_id', '').strip()
-                    }
-                    tokens.append(token_data)
-                    logging.info(f"📝 Загружен токен: {token_data}")
-
-            logging.info(f"✅ Загружено {len(tokens)} токенов")
-        except Exception as e:
-            logging.error(f"❌ Ошибка чтения токенов: {e}")
+                    })
+        except Exception:
             return []
-
         return tokens
 
     def get_stats(self) -> Dict:
-        """Получение статистики"""
-        stats = {
-            'parents': 0,
-            'children': 0,
-            'tokens': 0,
-            'today': 0,
-            'last_read': None,
-            'internet': 'unknown'
-        }
-
         tokens = self.get_tokens()
-        stats['tokens'] = len(tokens)
-
-        children = set()
-        parents = set()
-        for token in tokens:
-            if token.get('name'):
-                children.add(token['name'])
-            if token.get('parent_id'):
-                parents.add(token['parent_id'])
-
-        stats['children'] = len(children)
-        stats['parents'] = len(parents)
+        stats = {
+            'tokens': len(tokens),
+            'parents': len({t['parent_id'] for t in tokens if t.get('parent_id')}),
+            'children': len({t['name'] for t in tokens if t.get('name')}),
+            'today': self.get_today_sent_messages(),
+            'last_read': None,
+            'internet': 'online' if is_internet_available() else 'offline'
+        }
 
         if self.last_file.exists():
             try:
                 with open(self.last_file, 'r') as f:
                     content = f.read().strip()
                     if content:
-                        dt = datetime.fromisoformat(content)
-                        stats['last_read'] = dt.strftime('%d.%m.%Y %H:%M:%S')
+                        stats['last_read'] = datetime.fromisoformat(content).strftime('%d.%m.%Y %H:%M:%S')
             except:
                 pass
 
-        # Простая проверка интернета
-        if is_internet_available():
-            stats['internet'] = 'online'
-        else:
-            stats['internet'] = 'offline'
-
-        stats['today'] = self.get_today_entries()
-
         return stats
 
+    def get_today_sent_messages(self) -> int:
+        from message_log import count_today_messages
+        return count_today_messages()
+
+    def record_sent_message(self, chat_id, msg_type='admin'):
+        from message_log import record_sent_message
+        record_sent_message(chat_id, msg_type)
+
     def get_today_entries(self) -> int:
-        """Количество проходов за сегодня"""
         if not self.sob_file.exists():
             return 0
 
         today = datetime.now().strftime('%d.%m.%Y')
-        count = 0
-
         try:
             with open(self.sob_file, 'r', encoding='utf-8') as f:
-                for line in f.readlines()[1:]:
-                    if not line.strip():
-                        continue
-                    parts = line.split(';')
-                    if len(parts) >= 1:
-                        date = parts[0].strip('"')
-                        if date == today:
-                            count += 1
+                return sum(1 for line in f.readlines()[1:]
+                           if line.strip() and line.split(';')[0].strip('"') == today)
         except:
-            pass
-
-        return count
+            return 0
 
     def get_last_entries(self, limit: int = 20) -> List[Dict]:
-        """Получение последних записей из .sob"""
         if not self.sob_file.exists():
             return []
 
-        entries = []
         try:
             with open(self.sob_file, 'r', encoding='utf-8') as f:
                 lines = f.readlines()[1:]
+                entries = []
                 for line in lines[-limit:]:
                     if not line.strip():
                         continue
@@ -164,12 +105,10 @@ class Database:
                             'event': parts[9],
                             'cod': parts[8]
                         })
+                return entries
         except:
-            pass
-
-        return entries
+            return []
 
     @staticmethod
     def is_internet_available():
-        """Статический метод для проверки интернета"""
         return is_internet_available()
